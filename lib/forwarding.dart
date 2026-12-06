@@ -10,8 +10,9 @@ import 'models.dart';
 
 class _Running {
   final SSHClient client;
+  final bool owns; // false when the forward rides on an open terminal session
   ServerSocket? server;
-  _Running(this.client);
+  _Running(this.client, {this.owns = true});
 }
 
 /// Starts/stops SSH port forwards (-L local and -R remote).
@@ -22,16 +23,19 @@ class ForwardManager extends ChangeNotifier {
   bool isRunning(String id) => _running.containsKey(id);
   bool isStarting(String id) => _starting.contains(id);
 
-  Future<void> start(PortForward f) async {
+  /// [shared]: an already connected session to reuse (local forwards only),
+  /// so no second login is needed.
+  Future<void> start(PortForward f, {SSHClient? shared}) async {
     if (isRunning(f.id) || isStarting(f.id)) return;
+    final reuse = f.type == ForwardType.local ? shared : null;
     final conn = store.connection(f.connectionId);
-    if (conn == null) throw Exception('Connection not found');
+    if (conn == null && reuse == null) throw Exception('Connection not found');
     _starting.add(f.id);
     notifyListeners();
     SSHClient? client;
     try {
-      client = await connectSsh(conn, store, prompter);
-      final r = _Running(client);
+      client = reuse ?? await connectSsh(conn!, store, prompter);
+      final r = _Running(client, owns: reuse == null);
       if (f.type == ForwardType.local) {
         final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, f.bindPort);
         r.server = server;
@@ -64,7 +68,7 @@ class ForwardManager extends ChangeNotifier {
         notifyListeners();
       });
     } catch (e) {
-      client?.close();
+      if (reuse == null) client?.close();
       rethrow;
     } finally {
       _starting.remove(f.id);
@@ -91,6 +95,6 @@ class ForwardManager extends ChangeNotifier {
     final r = _running.remove(id);
     notifyListeners();
     await r?.server?.close();
-    r?.client.close();
+    if (r != null && r.owns) r.client.close();
   }
 }
