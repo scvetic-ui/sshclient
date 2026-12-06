@@ -40,6 +40,15 @@ jobs:
       - name: Install app icon
         run: cp -r branding/res/. android/app/src/main/res/
 
+      # local_auth (fingerprint lock) needs a FragmentActivity and an AppCompat theme.
+      - name: Patch Android project for biometric lock
+        run: |
+          f=$(find android/app/src/main -name 'MainActivity.kt' | head -n1)
+          sed -i 's/FlutterActivity/FlutterFragmentActivity/g' "$f"
+          find android/app/src/main/res -name styles.xml -exec sed -i -E 's#@android:style/Theme\.(Light|Black)\.NoTitleBar#Theme.AppCompat.DayNight.NoActionBar#g' {} +
+          cat "$f"
+          grep -rn "Theme" android/app/src/main/res/values*/styles.xml || true
+
       # Sign with the permanent upload key (password in repo secret KEYSTORE_PASSWORD).
       # Without the secret the build still works, signed with a temporary debug key.
       - name: Configure release signing
