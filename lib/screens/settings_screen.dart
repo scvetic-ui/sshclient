@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
 import '../app_state.dart';
+import '../lock.dart';
 import '../terminal_themes.dart';
 import 'tabs.dart' show snack;
 
@@ -35,6 +36,30 @@ Future<void> _import(BuildContext context) async {
   } catch (e) {
     if (context.mounted) snack(context, 'Import failed: $e');
   }
+}
+
+Future<void> _editCustomKeys() async {
+  final text = await prompter.ask(
+      r'Custom key row, keys separated by spaces. Special: ^C ^D ^Z, ESC, TAB, ENTER. '
+      r'Example: ~ $ ; & ^C ^D',
+      initial: store.customKeys);
+  if (text == null) return;
+  store.customKeys = text.trim();
+  await store.saveSettings();
+}
+
+Future<void> _toggleLock(BuildContext context, bool on) async {
+  if (on && !await deviceAuthSupported()) {
+    if (context.mounted) {
+      snack(context, 'Set up a screen lock or fingerprint in Android settings first');
+    }
+    return;
+  }
+  final ok = await authenticateUser(
+      on ? 'Confirm to turn the app lock on' : 'Confirm to turn the app lock off');
+  if (!ok) return;
+  store.lockEnabled = on;
+  await store.saveSettings();
 }
 
 class SettingsScreen extends StatelessWidget {
@@ -82,6 +107,26 @@ class SettingsScreen extends StatelessWidget {
                   store.saveSettings();
                 },
               ),
+            const Divider(),
+            const ListTile(
+                title: Text('Extra keys', style: TextStyle(fontWeight: FontWeight.bold))),
+            ListTile(
+              leading: const Icon(Icons.keyboard),
+              title: const Text('Custom key row'),
+              subtitle: Text(store.customKeys.trim().isEmpty
+                  ? 'Off — tap to add your own keys above the keyboard'
+                  : store.customKeys),
+              onTap: _editCustomKeys,
+            ),
+            const Divider(),
+            const ListTile(title: Text('Security', style: TextStyle(fontWeight: FontWeight.bold))),
+            SwitchListTile(
+              secondary: const Icon(Icons.fingerprint),
+              title: const Text('Lock app'),
+              subtitle: const Text('Ask for fingerprint, face or screen lock when opening the app'),
+              value: store.lockEnabled,
+              onChanged: (on) => _toggleLock(context, on),
+            ),
             const Divider(),
             const ListTile(title: Text('Backup', style: TextStyle(fontWeight: FontWeight.bold))),
             ListTile(
