@@ -36,6 +36,15 @@ String _parent(String dir) {
   return i <= 0 ? '/' : dir.substring(0, i);
 }
 
+enum _Sort { name, size, date }
+
+String _fmtDate(int? secs) {
+  if (secs == null) return '';
+  final d = DateTime.fromMillisecondsSinceEpoch(secs * 1000);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+}
+
 class FilesScreen extends StatefulWidget {
   final ActiveSession session;
   final SSHClient client;
@@ -55,6 +64,28 @@ class _FilesScreenState extends State<FilesScreen> {
   // Transfer progress (null = idle).
   String? _busyLabel;
   double? _progress;
+  bool _cancel = false;
+
+  // Search and sort.
+  bool _searching = false;
+  String _query = '';
+  _Sort _sort = _Sort.name;
+
+  List<SftpName> get _visible {
+    var l = _items;
+    if (_query.isNotEmpty) {
+      final q = _query.toLowerCase();
+      l = l.where((e) => e.filename.toLowerCase().contains(q)).toList();
+    }
+    return [...l]..sort((a, b) {
+        if (a.attr.isDirectory != b.attr.isDirectory) return a.attr.isDirectory ? -1 : 1;
+        return switch (_sort) {
+          _Sort.size => (b.attr.size ?? 0).compareTo(a.attr.size ?? 0),
+          _Sort.date => (b.attr.modifyTime ?? 0).compareTo(a.attr.modifyTime ?? 0),
+          _Sort.name => a.filename.toLowerCase().compareTo(b.filename.toLowerCase()),
+        };
+      });
+  }
 
   @override
   void initState() {
@@ -100,15 +131,13 @@ class _FilesScreenState extends State<FilesScreen> {
     });
     try {
       final list = await sftp.listdir(path);
-      final items = list.where((e) => e.filename != '.' && e.filename != '..').toList()
-        ..sort((a, b) {
-          if (a.attr.isDirectory != b.attr.isDirectory) return a.attr.isDirectory ? -1 : 1;
-          return a.filename.toLowerCase().compareTo(b.filename.toLowerCase());
-        });
+      final items = list.where((e) => e.filename != '.' && e.filename != '..').toList();
       if (!mounted) return;
       setState(() {
         _path = path;
         _items = items;
+        _query = '';
+        _searching = false;
         _loading = false;
       });
     } catch (e) {
@@ -126,30 +155,48 @@ class _FilesScreenState extends State<FilesScreen> {
     final result = await FilePicker.platform.pickFiles(allowMultiple: true, withReadStream: true);
     if (result == null) return;
     var done = 0;
+    _cancel = false;
     for (final f in result.files) {
+      if (_cancel) break;
       final stream = f.readStream;
       if (stream == null) continue;
       final total = f.size;
+      final label = 'Uploading ${f.name} (${done + 1}/${result.files.length})';
       setState(() {
-        _busyLabel = 'Uploading ${f.name} (${done + 1}/${result.files.length})';
+        _busyLabel = label;
         _progress = 0;
       });
+      final target = _join(_path, f.name);
       try {
-        final remote = await sftp.open(_join(_path, f.name),
+        final remote = await sftp.open(target,
             mode: SftpFileOpenMode.create | SftpFileOpenMode.write | SftpFileOpenMode.truncate);
         await remote.write(
-          stream.map((c) => Uint8List.fromList(c)),
+          stream.takeWhile((_) => !_cancel).map((c) => Uint8List.fromList(c)),
           onProgress: (sent) {
-            if (mounted && total > 0) setState(() => _progress = sent / total);
+            if (mounted && total > 0) {
+              setState(() {
+                _progress = sent / total;
+                _busyLabel = '$label  ${_fmtSize(sent)} / ${_fmtSize(total)}';
+              });
+            }
           },
         );
         await remote.close();
-        done++;
+        if (_cancel) {
+          try {
+            await sftp.remove(target); // do not leave a half-uploaded file
+          } catch (_) {}
+        } else {
+          done++;
+        }
       } catch (e) {
         _msg('Upload of ${f.name} failed: $e');
       }
     }
+    final cancelled = _cancel;
+    _cancel = false;
     if (mounted) setState(() => _busyLabel = null);
+    if (cancelled) _msg('Upload cancelled');
     if (done > 0) _msg('Uploaded $done file${done == 1 ? '' : 's'}');
     await _load(_path);
   }
@@ -164,6 +211,7 @@ class _FilesScreenState extends State<FilesScreen> {
               'and may fail on low-memory phones. Continue?');
       if (!ok) return;
     }
+    _cancel = false;
     setState(() {
       _busyLabel = 'Downloading ${item.filename}';
       _progress = 0;
@@ -173,11 +221,22 @@ class _FilesScreenState extends State<FilesScreen> {
       final buffer = BytesBuilder(copy: false);
       var got = 0;
       await for (final chunk in remote.read()) {
+        if (_cancel) break;
         buffer.add(chunk);
         got += chunk.length;
-        if (mounted && size > 0) setState(() => _progress = got / size);
+        if (mounted && size > 0) {
+          setState(() {
+            _progress = got / size;
+            _busyLabel = 'Downloading ${item.filename}  ${_fmtSize(got)} / ${_fmtSize(size)}';
+          });
+        }
       }
       await remote.close();
+      if (_cancel) {
+        _cancel = false;
+        _msg('Download cancelled');
+        return;
+      }
       if (mounted) setState(() => _busyLabel = null);
       final saved = await FilePicker.platform
           .saveFile(fileName: item.filename, bytes: buffer.takeBytes());
@@ -223,6 +282,12 @@ class _FilesScreenState extends State<FilesScreen> {
     }
   }
 
+  Future<void> _goTo() async {
+    final p = await prompter.ask('Go to folder', initial: _path);
+    if (p == null || p.trim().isEmpty) return;
+    await _load(p.trim());
+  }
+
   Future<void> _newFolder() async {
     final sftp = _sftp;
     if (sftp == null) return;
@@ -246,8 +311,36 @@ class _FilesScreenState extends State<FilesScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_path, style: const TextStyle(fontSize: 16)),
+          title: _searching
+              ? TextField(
+                  autofocus: true,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: const InputDecoration(hintText: 'Search in this folder', border: InputBorder.none),
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                )
+              : GestureDetector(
+                  onTap: _loading || busy ? null : _goTo,
+                  child: Text(_path, style: const TextStyle(fontSize: 16)),
+                ),
           actions: [
+            IconButton(
+                tooltip: _searching ? 'Close search' : 'Search',
+                icon: Icon(_searching ? Icons.search_off : Icons.search),
+                onPressed: () => setState(() {
+                      _searching = !_searching;
+                      _query = '';
+                    })),
+            PopupMenuButton<_Sort>(
+              tooltip: 'Sort',
+              icon: const Icon(Icons.sort),
+              initialValue: _sort,
+              onSelected: (v) => setState(() => _sort = v),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: _Sort.name, child: Text('Sort by name')),
+                PopupMenuItem(value: _Sort.size, child: Text('Sort by size (largest first)')),
+                PopupMenuItem(value: _Sort.date, child: Text('Sort by date (newest first)')),
+              ],
+            ),
             IconButton(
                 tooltip: 'Parent folder',
                 icon: const Icon(Icons.arrow_upward),
@@ -276,8 +369,11 @@ class _FilesScreenState extends State<FilesScreen> {
         body: Column(children: [
           if (busy)
             Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(_busyLabel!, maxLines: 1, overflow: TextOverflow.ellipsis),
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              child: Row(children: [
+                Expanded(child: Text(_busyLabel!, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                TextButton(onPressed: () => setState(() => _cancel = true), child: const Text('CANCEL')),
+              ]),
             ),
           Expanded(child: _body()),
         ]),
@@ -292,16 +388,20 @@ class _FilesScreenState extends State<FilesScreen> {
           child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)));
     }
     if (_items.isEmpty) return const Center(child: Text('Empty folder'));
+    final items = _visible;
+    if (items.isEmpty) return const Center(child: Text('Nothing matches your search'));
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 88),
-      itemCount: _items.length,
+      itemCount: items.length,
       itemBuilder: (context, i) {
-        final it = _items[i];
+        final it = items[i];
         final dir = it.attr.isDirectory;
         return ListTile(
           leading: Icon(dir ? Icons.folder : Icons.insert_drive_file_outlined),
           title: Text(it.filename, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: dir ? null : Text(_fmtSize(it.attr.size)),
+          subtitle: Text(dir
+              ? _fmtDate(it.attr.modifyTime)
+              : '${_fmtSize(it.attr.size)}   ${_fmtDate(it.attr.modifyTime)}'),
           onTap: dir
               ? () => _load(_join(_path, it.filename))
               : () => _download(it),
