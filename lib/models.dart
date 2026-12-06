@@ -23,6 +23,8 @@ class Connection {
   String? identityId;
   String? startupSnippetId;
   int useCount;
+  String? themeName; // null = use the global colour scheme
+  double? fontSize; // null = use the global font size
 
   Connection({
     required this.id,
@@ -35,6 +37,8 @@ class Connection {
     this.identityId,
     this.startupSnippetId,
     this.useCount = 0,
+    this.themeName,
+    this.fontSize,
   });
 
   String get address {
@@ -57,6 +61,8 @@ class Connection {
         'identityId': identityId,
         'startupSnippetId': startupSnippetId,
         'useCount': useCount,
+        'themeName': themeName,
+        'fontSize': fontSize,
       };
 
   factory Connection.fromJson(Map<String, dynamic> j) => Connection(
@@ -70,6 +76,8 @@ class Connection {
         identityId: j['identityId'] as String?,
         startupSnippetId: j['startupSnippetId'] as String?,
         useCount: j['useCount'] as int? ?? 0,
+        themeName: j['themeName'] as String?,
+        fontSize: (j['fontSize'] as num?)?.toDouble(),
       );
 }
 
