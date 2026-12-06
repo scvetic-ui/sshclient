@@ -28,6 +28,8 @@ class Store extends ChangeNotifier {
   double fontSize = 8;
   String themeName = 'Solarized Dark';
   bool askedBatteryOpt = false;
+  bool lockEnabled = false;
+  String customKeys = '';
 
   Future<void> load() async {
     final dir = await getApplicationSupportDirectory();
@@ -45,6 +47,8 @@ class Store extends ChangeNotifier {
       fontSize = (st['termFontSize'] as num?)?.toDouble() ?? fontSize;
       themeName = st['theme'] as String? ?? themeName;
       askedBatteryOpt = st['askedBatteryOpt'] as bool? ?? false;
+      lockEnabled = st['lockEnabled'] as bool? ?? false;
+      customKeys = st['customKeys'] as String? ?? '';
       knownHosts.addAll(((j['knownHosts'] as Map?) ?? const {}).cast<String, String>());
     } catch (e) {
       debugPrint('Could not load data: $e');
@@ -58,7 +62,13 @@ class Store extends ChangeNotifier {
       'snippets': snippets.map((e) => e.toJson()).toList(),
       'portForwards': portForwards.map((e) => e.toJson()).toList(),
       'knownHosts': knownHosts,
-      'settings': {'termFontSize': fontSize, 'theme': themeName, 'askedBatteryOpt': askedBatteryOpt},
+      'settings': {
+        'termFontSize': fontSize,
+        'theme': themeName,
+        'askedBatteryOpt': askedBatteryOpt,
+        'lockEnabled': lockEnabled,
+        'customKeys': customKeys,
+      },
     };
     _file ??= File('${(await getApplicationSupportDirectory()).path}/data.json');
     await _file!.writeAsString(jsonEncode(data), flush: true);
