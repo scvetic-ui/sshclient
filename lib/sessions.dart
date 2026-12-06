@@ -21,7 +21,7 @@ class ActiveSession extends ChangeNotifier {
   bool ctrl = false;
   bool alt = false;
   bool fn = false;
-  double fontSize = store.fontSize;
+  late double fontSize = conn.fontSize ?? store.fontSize;
 
   ActiveSession(this.conn, this.backend) {
     terminal.onOutput = handleInput;
@@ -29,6 +29,9 @@ class ActiveSession extends ChangeNotifier {
   }
 
   String get title => conn.label;
+
+  /// Colour scheme: the connection's own, or the global one.
+  String get themeName => conn.themeName ?? store.themeName;
 
   /// The live SSH connection, or null for Telnet/local sessions or while connecting.
   SSHClient? get sshClient {
