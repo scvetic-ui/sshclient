@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'app_state.dart';
+import 'lock.dart';
 import 'prompter.dart';
 import 'screens/home_screen.dart';
 
@@ -22,6 +23,7 @@ class KonzolaApp extends StatelessWidget {
       title: appName,
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => LockGate(child: child ?? const SizedBox.shrink()),
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: kBrand,
