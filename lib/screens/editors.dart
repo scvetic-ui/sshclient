@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../keygen.dart';
 import '../models.dart';
 import '../store.dart';
+import '../terminal_themes.dart';
 
 const _gap = SizedBox(height: 16);
 
@@ -169,6 +170,32 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
             ],
             onChanged: (v) => setState(() => c.startupSnippetId = v),
           ),
+          _gap,
+          DropdownButtonFormField<String?>(
+            initialValue: c.themeName,
+            decoration: const InputDecoration(labelText: 'Colour scheme'),
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('Default (from Settings)')),
+              for (final n in terminalThemes.keys)
+                DropdownMenuItem<String?>(value: n, child: Text(n)),
+            ],
+            onChanged: (v) => setState(() => c.themeName = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Own font size for this connection'),
+            value: c.fontSize != null,
+            onChanged: (on) => setState(() => c.fontSize = on ? store.fontSize : null),
+          ),
+          if (c.fontSize != null)
+            Slider(
+              value: c.fontSize!,
+              min: 6,
+              max: 24,
+              divisions: 36,
+              label: c.fontSize!.toStringAsFixed(1),
+              onChanged: (v) => setState(() => c.fontSize = v),
+            ),
           const SizedBox(height: 32),
           FilledButton.icon(
             onPressed: _save,
