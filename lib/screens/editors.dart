@@ -159,6 +159,20 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
                 onChanged: (v) => setState(() => c.identityId = v),
               ),
           ],
+          if (isSsh) ...[
+            _gap,
+            DropdownButtonFormField<String?>(
+              initialValue: store.connection(c.jumpId ?? '') == null ? null : c.jumpId,
+              decoration: const InputDecoration(labelText: 'Jump host (connect through)'),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('None (direct)')),
+                for (final j in store.connections)
+                  if (j.type == ConnType.ssh && j.id != c.id)
+                    DropdownMenuItem<String?>(value: j.id, child: Text(j.label)),
+              ],
+              onChanged: (v) => setState(() => c.jumpId = v),
+            ),
+          ],
           _gap,
           DropdownButtonFormField<String?>(
             initialValue: c.startupSnippetId,
