@@ -119,6 +119,7 @@ class SessionManager extends ChangeNotifier {
       ConnType.ssh => SshBackend(c, store, prompter),
       ConnType.telnet => TelnetBackend(c),
       ConnType.local => LocalBackend(),
+      ConnType.mosh => MoshBackend(c, store, prompter),
     };
     final s = ActiveSession(c, backend);
     sessions.add(s);
