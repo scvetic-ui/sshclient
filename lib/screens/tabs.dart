@@ -41,6 +41,7 @@ IconData _typeIcon(ConnType t) => switch (t) {
       ConnType.ssh => Icons.terminal,
       ConnType.telnet => Icons.lan_outlined,
       ConnType.local => Icons.phone_android,
+      ConnType.mosh => Icons.cell_tower,
     };
 
 // ------------------------------------------------------------ Connections
