@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dart_mosh/dart_mosh.dart';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter_pty/flutter_pty.dart';
 import 'package:path_provider/path_provider.dart';
@@ -167,6 +168,79 @@ class SshBackend implements Backend {
   Future<void> close() async {
     _session?.close();
     _client?.close();
+    _finish();
+  }
+}
+
+// ---------------------------------------------------------------- Mosh (beta)
+
+/// Logs in over SSH (so keys, passwords, host-key checks and jump hosts all
+/// work), starts mosh-server there, then talks to it over UDP.
+class MoshBackend implements Backend {
+  final Connection conn;
+  final Store store;
+  final Prompter ui;
+  MoshSession? _session;
+  final _done = Completer<void>();
+
+  MoshBackend(this.conn, this.store, this.ui);
+
+  @override
+  Future<void> get done => _done.future;
+
+  void _finish() {
+    if (!_done.isCompleted) _done.complete();
+  }
+
+  @override
+  Future<void> start(Terminal t) async {
+    t.write('Connecting to ${conn.host}:${conn.port} (Mosh beta)...\r\n');
+    final String output;
+    final client = await connectSsh(conn, store, ui);
+    try {
+      t.write('Starting mosh-server...\r\n');
+      final bytes = await client
+          .run(MoshSshBootstrap(locale: 'C.UTF-8', term: 'xterm-256color').command())
+          .timeout(const Duration(seconds: 20));
+      output = utf8.decode(bytes, allowMalformed: true);
+    } finally {
+      client.close();
+    }
+    final MoshServerConfig server;
+    try {
+      server = MoshServerConfig.parse(output, host: conn.host);
+    } catch (e) {
+      final shown = output.trim().isEmpty ? '(no output)' : output.trim();
+      throw Exception(
+          'mosh-server did not start. Is mosh installed on the server?\n$shown');
+    }
+    t.write('Mosh UDP port ${server.port}\r\n');
+    final s = await MoshSession.connect(
+      server: server,
+      cipher: MoshPacketCipher.aesOcb(server.key),
+      columns: t.viewWidth,
+      rows: t.viewHeight,
+    );
+    _session = s;
+    s.stdout
+        .cast<List<int>>()
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(t.write);
+    s.errors.listen((e) => t.write('\r\n[mosh] $e\r\n'), onError: (_) {});
+    s.done.catchError((_) {}).whenComplete(_finish);
+  }
+
+  @override
+  void write(String data) => _session?.send(utf8.encode(data));
+
+  @override
+  void resize(int cols, int rows) => _session?.resize(cols, rows);
+
+  @override
+  Future<void> close() async {
+    try {
+      await _session?.close();
+    } catch (_) {}
     _finish();
   }
 }
