@@ -1,4 +1,4 @@
-enum ConnType { ssh, telnet, local }
+enum ConnType { ssh, telnet, local, mosh }
 
 enum AuthType { password, key }
 
@@ -10,6 +10,7 @@ String connTypeLabel(ConnType t) => switch (t) {
       ConnType.ssh => 'SSH',
       ConnType.telnet => 'Telnet',
       ConnType.local => 'Local',
+      ConnType.mosh => 'Mosh (beta)',
     };
 
 class Connection {
