@@ -54,7 +54,8 @@ Future<bool> _verifyHostKey(
 }
 
 /// Opens an authenticated SSH connection (used by shells and port forwards).
-Future<SSHClient> connectSsh(Connection c, Store store, Prompter ui) async {
+Future<SSHClient> connectSsh(Connection c, Store store, Prompter ui,
+    {int depth = 0}) async {
   var username = c.username;
   if (username.isEmpty) {
     username = await ui.ask('Username for ${c.host}') ?? '';
@@ -75,7 +76,22 @@ Future<SSHClient> connectSsh(Connection c, Store store, Prompter ui) async {
   final saved = await store.password(c.id);
   var usedSaved = false;
 
-  final socket = await SSHSocket.connect(c.host, c.port, timeout: const Duration(seconds: 15));
+  // Jump host: open the first hop, then tunnel to the real target through it.
+  SSHClient? jump;
+  final SSHSocket socket;
+  final jumpConn = c.jumpId == null ? null : store.connection(c.jumpId!);
+  if (jumpConn != null) {
+    if (depth >= 4) throw Exception('Jump host chain is too long (loop?)');
+    jump = await connectSsh(jumpConn, store, ui, depth: depth + 1);
+    try {
+      socket = await jump.forwardLocal(c.host, c.port);
+    } catch (e) {
+      jump.close();
+      rethrow;
+    }
+  } else {
+    socket = await SSHSocket.connect(c.host, c.port, timeout: const Duration(seconds: 15));
+  }
   final client = SSHClient(
     socket,
     username: username,
@@ -89,7 +105,16 @@ Future<SSHClient> connectSsh(Connection c, Store store, Prompter ui) async {
       return ui.ask('Password for $username@${c.host}', secret: true);
     },
   );
-  await client.authenticated;
+  if (jump != null) {
+    final hop = jump;
+    client.done.catchError((_) {}).whenComplete(hop.close);
+  }
+  try {
+    await client.authenticated;
+  } catch (e) {
+    jump?.close();
+    rethrow;
+  }
   return client;
 }
 
