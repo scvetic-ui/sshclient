@@ -50,7 +50,9 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
       _snack(context, 'Host is required');
       return;
     }
-    if (c.type == ConnType.ssh && c.auth == AuthType.key && c.identityId == null) {
+    if ((c.type == ConnType.ssh || c.type == ConnType.mosh) &&
+        c.auth == AuthType.key &&
+        c.identityId == null) {
       _snack(context, 'Choose a key (identity)');
       return;
     }
@@ -65,7 +67,7 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isSsh = c.type == ConnType.ssh;
+    final isSsh = c.type == ConnType.ssh || c.type == ConnType.mosh;
     final isRemote = c.type != ConnType.local;
     return Scaffold(
       appBar: AppBar(
@@ -78,6 +80,7 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
           SegmentedButton<ConnType>(
             segments: const [
               ButtonSegment(value: ConnType.ssh, label: Text('SSH')),
+              ButtonSegment(value: ConnType.mosh, label: Text('Mosh')),
               ButtonSegment(value: ConnType.telnet, label: Text('Telnet')),
               ButtonSegment(value: ConnType.local, label: Text('Local')),
             ],
