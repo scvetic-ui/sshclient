@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../app_state.dart';
 import '../keygen.dart';
 import '../models.dart';
+import '../pro.dart';
 import '../store.dart';
 import '../terminal_themes.dart';
 
@@ -85,18 +86,34 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
               ButtonSegment(value: ConnType.local, label: Text('Local')),
             ],
             selected: {c.type},
-            onSelectionChanged: (v) => setState(() {
+            onSelectionChanged: (v) async {
+              if (v.first == ConnType.mosh && !await requirePro(context, 'Mosh')) return;
+              if (!mounted) return;
+              setState(() {
               final old = c.type;
               c.type = v.first;
               if (_port.text.trim() == '${defaultPort(old)}') {
                 _port.text = '${defaultPort(c.type)}';
               }
-            }),
+              });
+            },
           ),
           _gap,
           TextField(
             controller: _name,
             decoration: const InputDecoration(labelText: 'Nickname (optional)'),
+          ),
+          _gap,
+          TextFormField(
+            initialValue: c.group ?? '',
+            readOnly: !pro.isPro,
+            onTap: pro.isPro ? null : () => showProDialog(context).then((_) => setState(() {})),
+            decoration: InputDecoration(
+              labelText: 'Group (Pro)',
+              helperText: 'e.g. Work, Home, Clients - groups hosts in the list',
+              suffixIcon: pro.isPro ? null : const Icon(Icons.lock_outline),
+            ),
+            onChanged: (v) => c.group = v.trim().isEmpty ? null : v.trim(),
           ),
           if (isRemote) ...[
             _gap,
@@ -173,7 +190,11 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
                   if (j.type == ConnType.ssh && j.id != c.id)
                     DropdownMenuItem<String?>(value: j.id, child: Text(j.label)),
               ],
-              onChanged: (v) => setState(() => c.jumpId = v),
+              onChanged: (v) async {
+                if (v != null && !await requirePro(context, 'Jump host')) return;
+                if (!mounted) return;
+                setState(() => c.jumpId = v);
+              },
             ),
           ],
           _gap,
