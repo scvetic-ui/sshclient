@@ -76,7 +76,7 @@ class HomeScreen extends StatelessWidget {
             onSelected: (v) => showAboutDialog(
               context: context,
               applicationName: appName,
-              applicationVersion: '0.4.0',
+              applicationVersion: '0.5.0',
               applicationLegalese: 'SSH, SFTP, Telnet and local terminal for Android',
             ),
             itemBuilder: (_) => const [PopupMenuItem(value: 'about', child: Text('About'))],
