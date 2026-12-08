@@ -49,6 +49,20 @@ IconData _typeIcon(ConnType t) => switch (t) {
 class ConnectionsTab extends StatelessWidget {
   const ConnectionsTab({super.key});
 
+  List<MapEntry<String, List<Connection>>> _grouped() {
+    final m = <String, List<Connection>>{};
+    for (final c in store.connections) {
+      (m[c.group ?? ''] ??= []).add(c);
+    }
+    final keys = m.keys.toList()
+      ..sort((a, b) {
+        if (a.isEmpty) return -1;
+        if (b.isEmpty) return 1;
+        return a.toLowerCase().compareTo(b.toLowerCase());
+      });
+    return [for (final k in keys) MapEntry(k, m[k]!)];
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -57,7 +71,9 @@ class ConnectionsTab extends StatelessWidget {
         _header(context, 'Connections'),
         if (store.connections.isEmpty)
           _empty('No connections yet.\nTap + to add a server, or ⚡ for quick connect.'),
-        for (final c in store.connections)
+        for (final entry in _grouped()) ...[
+          if (entry.key.isNotEmpty) _header(context, entry.key),
+          for (final c in entry.value)
           ListTile(
             leading: Icon(_typeIcon(c.type)),
             title: Text(c.label),
@@ -78,6 +94,7 @@ class ConnectionsTab extends StatelessWidget {
               ],
             ),
           ),
+        ],
       ],
     );
   }
