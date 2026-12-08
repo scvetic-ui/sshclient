@@ -3,6 +3,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'app_state.dart';
 import 'lock.dart';
+import 'pro.dart';
 import 'prompter.dart';
 import 'screens/home_screen.dart';
 
@@ -11,6 +12,7 @@ Future<void> main() async {
   FlutterForegroundTask.initCommunicationPort();
   background.init();
   await store.load();
+  pro.init();
   runApp(const KonzolaApp());
 }
 
