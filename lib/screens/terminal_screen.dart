@@ -7,13 +7,21 @@ import 'package:xterm/xterm.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../pro.dart';
 import '../sessions.dart';
 import '../store.dart';
 import '../terminal_themes.dart';
 import 'files_screen.dart';
 
 /// Opens a saved connection (counts it for "Frequently Used").
-void openSession(BuildContext context, Connection c) {
+Future<void> openSession(BuildContext context, Connection c) async {
+  if (!await canOpenConnection(context, c)) return;
+  if (!context.mounted) return;
+  if (sessions.sessions.where((x) => !x.finished).length >= freeTabLimit &&
+      !await requirePro(context, 'More than $freeTabLimit tabs')) {
+    return;
+  }
+  if (!context.mounted) return;
   store.recordUse(c);
   openExisting(context, sessions.open(c));
 }
@@ -167,7 +175,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
         ]),
       ),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
+    if (!await canOpenConnection(context, picked)) return;
+    if (!mounted) return;
+    if (sessions.sessions.where((x) => !x.finished).length >= freeTabLimit &&
+        !await requirePro(context, 'More than $freeTabLimit tabs')) {
+      return;
+    }
+    if (!mounted) return;
     store.recordUse(picked);
     setState(() => _s = sessions.open(picked));
   }
