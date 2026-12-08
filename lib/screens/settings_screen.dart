@@ -4,6 +4,7 @@ import 'package:xterm/xterm.dart';
 
 import '../app_state.dart';
 import '../lock.dart';
+import '../pro.dart';
 import '../terminal_themes.dart';
 import 'tabs.dart' show snack;
 
@@ -49,6 +50,8 @@ Future<void> _editCustomKeys() async {
 }
 
 Future<void> _toggleLock(BuildContext context, bool on) async {
+  if (on && !await requirePro(context, 'App lock')) return;
+  if (!context.mounted) return;
   if (on && !await deviceAuthSupported()) {
     if (context.mounted) {
       snack(context, 'Set up a screen lock or fingerprint in Android settings first');
@@ -77,6 +80,16 @@ class SettingsScreen extends StatelessWidget {
         listenable: store,
         builder: (context, _) => ListView(
           children: [
+            ListTile(
+              leading: const Icon(Icons.workspace_premium, color: kBrand),
+              title: Text(pro.isPro ? 'LemonSSH Pro - active' : 'Get LemonSSH Pro',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(pro.isPro
+                  ? 'Thank you for your support!'
+                  : 'One-time purchase: Mosh, jump host, app lock, groups, SFTP edit, unlimited tabs'),
+              onTap: () => showProDialog(context),
+            ),
+            const Divider(),
             const ListTile(title: Text('Font size', style: TextStyle(fontWeight: FontWeight.bold))),
             Row(children: [
               Expanded(
