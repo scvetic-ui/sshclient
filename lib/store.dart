@@ -29,6 +29,7 @@ class Store extends ChangeNotifier {
   String themeName = 'Solarized Dark';
   bool askedBatteryOpt = false;
   bool lockEnabled = false;
+  bool proCached = false;
   String customKeys = '';
 
   Future<void> load() async {
@@ -49,6 +50,7 @@ class Store extends ChangeNotifier {
       askedBatteryOpt = st['askedBatteryOpt'] as bool? ?? false;
       lockEnabled = st['lockEnabled'] as bool? ?? false;
       customKeys = st['customKeys'] as String? ?? '';
+      proCached = st['proCached'] as bool? ?? false;
       knownHosts.addAll(((j['knownHosts'] as Map?) ?? const {}).cast<String, String>());
     } catch (e) {
       debugPrint('Could not load data: $e');
@@ -68,6 +70,7 @@ class Store extends ChangeNotifier {
         'askedBatteryOpt': askedBatteryOpt,
         'lockEnabled': lockEnabled,
         'customKeys': customKeys,
+        'proCached': proCached,
       },
     };
     _file ??= File('${(await getApplicationSupportDirectory()).path}/data.json');
