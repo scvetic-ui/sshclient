@@ -90,6 +90,21 @@ jobs:
           name: lemonssh-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
+      # Files named appname-version (e.g. lemonssh-0.5.0.aab)
+      - name: Name release files
+        run: |
+          v=$(grep '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/lemonssh-$v.apk
+          cp build/app/outputs/bundle/release/app-release.aab dist/lemonssh-$v.aab
+          ls -l dist
+
+      - name: Remove old release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest --repo ${{ github.repository }} --json assets -q '.assets[].name' 2>/dev/null | while read -r a; do gh release delete-asset latest "$a" --repo ${{ github.repository }} -y || true; done || true
+
       # Easy download on the phone: Releases → "latest" → app-release.apk
       - uses: softprops/action-gh-release@v2
         with:
@@ -98,5 +113,5 @@ jobs:
           prerelease: true
           make_latest: true
           files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
+            dist/lemonssh-*.apk
+            dist/lemonssh-*.aab
