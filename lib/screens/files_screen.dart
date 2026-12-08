@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
@@ -6,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../pro.dart';
 import '../sessions.dart';
 
 /// Opens the file browser for an SSH session (SFTP over the same connection).
@@ -282,6 +284,85 @@ class _FilesScreenState extends State<FilesScreen> {
     }
   }
 
+  Future<void> _chmod(SftpName item) async {
+    if (!await requirePro(context, 'File permissions')) return;
+    final sftp = _sftp;
+    if (sftp == null) return;
+    final m = item.attr.mode;
+    int digit(bool r, bool w, bool x) => (r ? 4 : 0) + (w ? 2 : 0) + (x ? 1 : 0);
+    final cur = m == null
+        ? ''
+        : '${digit(m.userRead, m.userWrite, m.userExecute)}'
+            '${digit(m.groupRead, m.groupWrite, m.groupExecute)}'
+            '${digit(m.otherRead, m.otherWrite, m.otherExecute)}';
+    final text = await prompter.ask('Permissions (octal, e.g. 644 or 755)', initial: cur);
+    if (text == null) return;
+    final v = int.tryParse(text.trim(), radix: 8);
+    if (v == null || v < 0 || v > 511 || text.trim().length > 3) {
+      _msg('Enter three octal digits, like 644 or 755');
+      return;
+    }
+    try {
+      final mode = SftpFileMode(
+        userRead: v & 256 != 0,
+        userWrite: v & 128 != 0,
+        userExecute: v & 64 != 0,
+        groupRead: v & 32 != 0,
+        groupWrite: v & 16 != 0,
+        groupExecute: v & 8 != 0,
+        otherRead: v & 4 != 0,
+        otherWrite: v & 2 != 0,
+        otherExecute: v & 1 != 0,
+      );
+      await sftp.setStat(_join(_path, item.filename), SftpFileAttrs(mode: mode));
+      _msg('Permissions changed');
+      await _load(_path);
+    } catch (e) {
+      _msg('Could not change permissions: $e');
+    }
+  }
+
+  Future<void> _edit(SftpName item) async {
+    if (!await requirePro(context, 'Edit files')) return;
+    final sftp = _sftp;
+    if (sftp == null) return;
+    if ((item.attr.size ?? 0) > 1024 * 1024) {
+      _msg('Files over 1 MB cannot be edited here');
+      return;
+    }
+    final path = _join(_path, item.filename);
+    String text;
+    try {
+      final f = await sftp.open(path);
+      final b = BytesBuilder(copy: false);
+      await for (final c in f.read()) {
+        b.add(c);
+      }
+      await f.close();
+      text = utf8.decode(b.takeBytes());
+    } on FormatException {
+      _msg('This is not a text file');
+      return;
+    } catch (e) {
+      _msg('Could not open the file: $e');
+      return;
+    }
+    if (!mounted) return;
+    final result = await Navigator.push<String>(context,
+        MaterialPageRoute(builder: (_) => _TextEditPage(name: item.filename, text: text)));
+    if (result == null || result == text) return;
+    try {
+      final f = await sftp.open(path,
+          mode: SftpFileOpenMode.create | SftpFileOpenMode.write | SftpFileOpenMode.truncate);
+      await f.write(Stream.value(Uint8List.fromList(utf8.encode(result))));
+      await f.close();
+      _msg('Saved ${item.filename}');
+      await _load(_path);
+    } catch (e) {
+      _msg('Save failed: $e');
+    }
+  }
+
   Future<void> _goTo() async {
     final p = await prompter.ask('Go to folder', initial: _path);
     if (p == null || p.trim().isEmpty) return;
@@ -410,6 +491,10 @@ class _FilesScreenState extends State<FilesScreen> {
               switch (v) {
                 case 'download':
                   _download(it);
+                case 'edit':
+                  _edit(it);
+                case 'chmod':
+                  _chmod(it);
                 case 'rename':
                   _rename(it);
                 case 'delete':
@@ -418,12 +503,65 @@ class _FilesScreenState extends State<FilesScreen> {
             },
             itemBuilder: (_) => [
               if (!dir) const PopupMenuItem(value: 'download', child: Text('Download')),
+              if (!dir) const PopupMenuItem(value: 'edit', child: Text('Edit (Pro)')),
+              const PopupMenuItem(value: 'chmod', child: Text('Permissions (Pro)')),
               const PopupMenuItem(value: 'rename', child: Text('Rename')),
               const PopupMenuItem(value: 'delete', child: Text('Delete')),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+
+/// Simple full-screen text editor for remote files (Pro).
+class _TextEditPage extends StatefulWidget {
+  final String name;
+  final String text;
+  const _TextEditPage({required this.name, required this.text});
+
+  @override
+  State<_TextEditPage> createState() => _TextEditPageState();
+}
+
+class _TextEditPageState extends State<_TextEditPage> {
+  late final _c = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.name),
+        actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.pop(context, _c.text),
+            icon: const Icon(Icons.check),
+            label: const Text('SAVE'),
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(8),
+        child: TextField(
+          controller: _c,
+          maxLines: null,
+          expands: true,
+          textAlignVertical: TextAlignVertical.top,
+          keyboardType: TextInputType.multiline,
+          autocorrect: false,
+          enableSuggestions: false,
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+      ),
     );
   }
 }
