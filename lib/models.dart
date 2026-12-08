@@ -27,6 +27,7 @@ class Connection {
   String? themeName; // null = use the global colour scheme
   double? fontSize; // null = use the global font size
   String? jumpId; // id of another SSH connection to tunnel through (jump host)
+  String? group; // Pro: group name shown as a heading in the list
 
   Connection({
     required this.id,
@@ -42,6 +43,7 @@ class Connection {
     this.themeName,
     this.fontSize,
     this.jumpId,
+    this.group,
   });
 
   String get address {
@@ -67,6 +69,7 @@ class Connection {
         'themeName': themeName,
         'fontSize': fontSize,
         'jumpId': jumpId,
+        'group': group,
       };
 
   factory Connection.fromJson(Map<String, dynamic> j) => Connection(
@@ -83,6 +86,7 @@ class Connection {
         themeName: j['themeName'] as String?,
         fontSize: (j['fontSize'] as num?)?.toDouble(),
         jumpId: j['jumpId'] as String?,
+        group: j['group'] as String?,
       );
 }
 
