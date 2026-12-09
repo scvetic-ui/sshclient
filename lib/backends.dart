@@ -97,6 +97,7 @@ Future<SSHClient> connectSsh(Connection c, Store store, Prompter ui,
     socket,
     username: username,
     identities: identities,
+    keepAliveInterval: c.keepAlive > 0 ? Duration(seconds: c.keepAlive) : null,
     onVerifyHostKey: (type, fp) => _verifyHostKey(store, ui, c, type, fp),
     onPasswordRequest: () async {
       if (saved != null && saved.isNotEmpty && !usedSaved) {
