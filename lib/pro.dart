@@ -117,6 +117,9 @@ const proFeatures = <(IconData, String)>[
   (Icons.folder_special, 'Groups of hosts'),
   (Icons.edit_document, 'SFTP: edit files and change permissions'),
   (Icons.tab, 'More than 3 terminal tabs'),
+  (Icons.dynamic_feed, 'Run a command on many servers'),
+  (Icons.splitscreen, 'tmux / screen auto-attach'),
+  (Icons.cloud_sync, 'Sync connections via your own server'),
 ];
 
 /// Returns true if Pro is active; otherwise shows the paywall and returns false.
