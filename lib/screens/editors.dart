@@ -234,6 +234,46 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
               label: c.fontSize!.toStringAsFixed(1),
               onChanged: (v) => setState(() => c.fontSize = v),
             ),
+          _gap,
+          DropdownButtonFormField<String>(
+            initialValue: c.multiplexer,
+            decoration: InputDecoration(
+              labelText: 'tmux / screen on connect (Pro)',
+              helperText: 'Attach to (or create) a session so your work survives disconnects',
+              suffixIcon: pro.isPro ? null : const Icon(Icons.lock_outline),
+            ),
+            items: const [
+              DropdownMenuItem(value: 'none', child: Text('Off')),
+              DropdownMenuItem(value: 'tmux', child: Text('tmux')),
+              DropdownMenuItem(value: 'screen', child: Text('screen')),
+            ],
+            onChanged: (v) async {
+              if (v != null && v != 'none' && !await requirePro(context, 'tmux / screen sessions')) {
+                if (mounted) setState(() {});
+                return;
+              }
+              if (mounted) setState(() => c.multiplexer = v ?? 'none');
+            },
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Reconnect automatically'),
+            subtitle: const Text('Re-open the session if the connection drops'),
+            value: c.autoReconnect,
+            onChanged: (on) => setState(() => c.autoReconnect = on),
+          ),
+          if (isSsh)
+            DropdownButtonFormField<int>(
+              initialValue: c.keepAlive,
+              decoration: const InputDecoration(labelText: 'Keep-alive interval'),
+              items: const [
+                DropdownMenuItem(value: 0, child: Text('Off')),
+                DropdownMenuItem(value: 10, child: Text('Every 10 seconds')),
+                DropdownMenuItem(value: 30, child: Text('Every 30 seconds')),
+                DropdownMenuItem(value: 60, child: Text('Every 60 seconds')),
+              ],
+              onChanged: (v) => setState(() => c.keepAlive = v ?? 10),
+            ),
           const SizedBox(height: 32),
           FilledButton.icon(
             onPressed: _save,
