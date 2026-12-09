@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
 import '../app_state.dart';
+import '../extras.dart';
 import '../lock.dart';
 import '../pro.dart';
 import '../terminal_themes.dart';
@@ -159,6 +160,29 @@ class SettingsScreen extends StatelessWidget {
               title: const Text('Import from clipboard'),
               subtitle: const Text('Copy the backup text first, then tap here'),
               onTap: () => _import(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.dns),
+              title: const Text('Import from ~/.ssh/config'),
+              subtitle: const Text('Copy the text of the file first, then tap here'),
+              onTap: () => importSshConfig(context),
+            ),
+            const Divider(),
+            const ListTile(
+                title: Text('Sync via your own server (Pro)',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
+            ListTile(
+              leading: const Icon(Icons.cloud_upload),
+              title: const Text('Upload to my server'),
+              subtitle: const Text(
+                  'Connections, snippets, forwards -> ~/.lemonssh-sync.json over SFTP. Passwords and keys are not uploaded.'),
+              onTap: () => syncServer(context, push: true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.cloud_download),
+              title: const Text('Download from my server'),
+              subtitle: const Text('Merges the synced file into this phone'),
+              onTap: () => syncServer(context, push: false),
             ),
           ],
         ),
