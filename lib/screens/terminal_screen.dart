@@ -357,6 +357,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
         searchScrollback(context, session);
       case 'savelog':
         saveScrollbackLog(context, session);
+      case 'status':
+        serverStatus(context, session);
       case 'bigger':
         session.setFontSize(session.fontSize + 0.5);
       case 'smaller':
@@ -499,6 +501,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
                               const PopupMenuItem(value: 'copy', child: Text('Copy selection')),
               const PopupMenuItem(value: 'search', child: Text('Search scrollback')),
               const PopupMenuItem(value: 'savelog', child: Text('Save session log')),
+              if (session.conn.type == ConnType.ssh)
+                const PopupMenuItem(value: 'status', child: Text('Server status')),
                               const PopupMenuItem(value: 'bigger', child: Text('Larger font')),
                               const PopupMenuItem(value: 'smaller', child: Text('Smaller font')),
                               if (session.finished)
