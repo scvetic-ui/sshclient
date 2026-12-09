@@ -28,6 +28,9 @@ class Connection {
   double? fontSize; // null = use the global font size
   String? jumpId; // id of another SSH connection to tunnel through (jump host)
   String? group; // Pro: group name shown as a heading in the list
+  String multiplexer = 'none'; // Pro: 'tmux' or 'screen' auto-attach
+  bool autoReconnect = false;
+  int keepAlive = 10; // seconds, 0 = off
 
   Connection({
     required this.id,
@@ -44,6 +47,9 @@ class Connection {
     this.fontSize,
     this.jumpId,
     this.group,
+    this.multiplexer = 'none',
+    this.autoReconnect = false,
+    this.keepAlive = 10,
   });
 
   String get address {
@@ -70,6 +76,9 @@ class Connection {
         'fontSize': fontSize,
         'jumpId': jumpId,
         'group': group,
+        'multiplexer': multiplexer,
+        'autoReconnect': autoReconnect,
+        'keepAlive': keepAlive,
       };
 
   factory Connection.fromJson(Map<String, dynamic> j) => Connection(
@@ -87,6 +96,9 @@ class Connection {
         fontSize: (j['fontSize'] as num?)?.toDouble(),
         jumpId: j['jumpId'] as String?,
         group: j['group'] as String?,
+        multiplexer: j['multiplexer'] as String? ?? 'none',
+        autoReconnect: j['autoReconnect'] as bool? ?? false,
+        keepAlive: j['keepAlive'] as int? ?? 10,
       );
 }
 
