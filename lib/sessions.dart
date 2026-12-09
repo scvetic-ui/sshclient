@@ -5,6 +5,7 @@ import 'package:xterm/xterm.dart';
 import 'app_state.dart';
 import 'backends.dart';
 import 'models.dart';
+import 'pro.dart';
 import 'store.dart';
 
 /// One open terminal. Stays alive when you leave the terminal screen,
@@ -12,7 +13,8 @@ import 'store.dart';
 class ActiveSession extends ChangeNotifier {
   final String id = newId();
   final Connection conn;
-  final Backend backend;
+  Backend backend;
+  bool userClosed = false;
   final Terminal terminal = Terminal(maxLines: 10000);
   final TerminalController controller = TerminalController();
 
@@ -114,14 +116,15 @@ class SessionManager extends ChangeNotifier {
     background.sync(live.length, text);
   }
 
+  Backend _makeBackend(Connection c) => switch (c.type) {
+        ConnType.ssh => SshBackend(c, store, prompter),
+        ConnType.telnet => TelnetBackend(c),
+        ConnType.local => LocalBackend(),
+        ConnType.mosh => MoshBackend(c, store, prompter),
+      };
+
   ActiveSession open(Connection c) {
-    final Backend backend = switch (c.type) {
-      ConnType.ssh => SshBackend(c, store, prompter),
-      ConnType.telnet => TelnetBackend(c),
-      ConnType.local => LocalBackend(),
-      ConnType.mosh => MoshBackend(c, store, prompter),
-    };
-    final s = ActiveSession(c, backend);
+    final s = ActiveSession(c, _makeBackend(c));
     sessions.add(s);
     notifyListeners();
     _syncBackground();
@@ -130,15 +133,46 @@ class SessionManager extends ChangeNotifier {
   }
 
   Future<void> _run(ActiveSession s) async {
-    try {
-      await s.backend.start(s.terminal);
-      s.connected = true;
+    var everConnected = false;
+    var attempt = 0;
+    while (true) {
+      try {
+        await s.backend.start(s.terminal);
+        s.connected = true;
+        everConnected = true;
+        attempt = 0;
+        _changed(s);
+        if (pro.isPro) {
+          final mux = switch (s.conn.multiplexer) {
+            'tmux' => 'tmux new-session -A -s lemonssh',
+            'screen' => 'screen -d -R lemonssh',
+            _ => '',
+          };
+          if (mux.isNotEmpty) s.runCommand(mux);
+        }
+        final snippet = store.snippet(s.conn.startupSnippetId);
+        if (snippet != null) s.runCommand(snippet.command);
+        await s.backend.done;
+      } catch (e) {
+        s.terminal.write('\r\n\x1b[31mError: $e\x1b[0m\r\n');
+      }
+      s.connected = false;
+      final retry = s.conn.autoReconnect &&
+          everConnected &&
+          !s.userClosed &&
+          sessions.contains(s) &&
+          attempt < 5;
+      if (!retry) break;
+      attempt++;
+      s.terminal.write(
+          '\r\n\x1b[33m[Connection lost - reconnecting ($attempt/5) in 3 s]\x1b[0m\r\n');
       _changed(s);
-      final snippet = store.snippet(s.conn.startupSnippetId);
-      if (snippet != null) s.runCommand(snippet.command);
-      await s.backend.done;
-    } catch (e) {
-      s.terminal.write('\r\n\x1b[31mError: $e\x1b[0m\r\n');
+      await Future<void>.delayed(const Duration(seconds: 3));
+      if (s.userClosed || !sessions.contains(s)) break;
+      try {
+        await s.backend.close();
+      } catch (_) {}
+      s.backend = _makeBackend(s.conn);
     }
     s.connected = false;
     s.finished = true;
@@ -153,6 +187,7 @@ class SessionManager extends ChangeNotifier {
   }
 
   Future<void> close(ActiveSession s) async {
+    s.userClosed = true;
     sessions.remove(s);
     notifyListeners();
     _syncBackground();
