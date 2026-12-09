@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
 import '../app_state.dart';
+import '../extras.dart';
 import '../models.dart';
 import '../pro.dart';
 import '../sessions.dart';
@@ -86,7 +87,74 @@ class _TerminalScreenState extends State<TerminalScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_hwKey);
+  }
+
+  static const _digits = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+    LogicalKeyboardKey.digit9,
+  ];
+
+  /// Hardware keyboard: Ctrl+Shift+C/V copy/paste, +T new tab, +W close tab,
+  /// +F search, Ctrl+PageUp/PageDown or Alt+1..9 to switch tabs.
+  bool _hwKey(KeyEvent e) {
+    if (e is! KeyDownEvent || !mounted) return false;
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    final k = HardwareKeyboard.instance;
+    final key = e.logicalKey;
+    final list = sessions.sessions;
+    if (k.isControlPressed && k.isShiftPressed) {
+      if (key == LogicalKeyboardKey.keyC) {
+        _copy();
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyV) {
+        _paste();
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyT) {
+        _newTab();
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyW) {
+        _closeTab(session);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyF) {
+        searchScrollback(context, session);
+        return true;
+      }
+    }
+    if (k.isControlPressed &&
+        (key == LogicalKeyboardKey.pageUp || key == LogicalKeyboardKey.pageDown) &&
+        list.length > 1) {
+      final i = list.indexOf(session);
+      final step = key == LogicalKeyboardKey.pageDown ? 1 : -1;
+      _switchTo(list[(i + step + list.length) % list.length]);
+      return true;
+    }
+    if (k.isAltPressed && !k.isControlPressed) {
+      final i = _digits.indexOf(key);
+      if (i >= 0 && i < list.length) {
+        _switchTo(list[i]);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_hwKey);
     _focus.dispose();
     super.dispose();
   }
@@ -285,6 +353,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
         _paste();
       case 'copy':
         _copy();
+      case 'search':
+        searchScrollback(context, session);
+      case 'savelog':
+        saveScrollbackLog(context, session);
       case 'bigger':
         session.setFontSize(session.fontSize + 0.5);
       case 'smaller':
@@ -425,6 +497,8 @@ class _TerminalScreenState extends State<TerminalScreen> {
                                 const PopupMenuItem(value: 'forwards', child: Text('Port forwards')),
                               const PopupMenuItem(value: 'paste', child: Text('Paste')),
                               const PopupMenuItem(value: 'copy', child: Text('Copy selection')),
+              const PopupMenuItem(value: 'search', child: Text('Search scrollback')),
+              const PopupMenuItem(value: 'savelog', child: Text('Save session log')),
                               const PopupMenuItem(value: 'bigger', child: Text('Larger font')),
                               const PopupMenuItem(value: 'smaller', child: Text('Smaller font')),
                               if (session.finished)
