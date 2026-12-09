@@ -111,7 +111,7 @@ class ProState extends ChangeNotifier {
 final pro = ProState();
 
 const proFeatures = <(IconData, String)>[
-  (Icons.cell_tower, 'Mosh connections (beta)'),
+  (Icons.cell_tower, 'Mosh connections'),
   (Icons.route, 'Jump host / bastion'),
   (Icons.fingerprint, 'App lock with fingerprint'),
   (Icons.folder_special, 'Groups of hosts'),
