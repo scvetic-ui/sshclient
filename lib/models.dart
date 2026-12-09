@@ -10,7 +10,7 @@ String connTypeLabel(ConnType t) => switch (t) {
       ConnType.ssh => 'SSH',
       ConnType.telnet => 'Telnet',
       ConnType.local => 'Local',
-      ConnType.mosh => 'Mosh (beta)',
+      ConnType.mosh => 'Mosh',
     };
 
 class Connection {
