@@ -250,6 +250,36 @@ Future<void> saveScrollbackLog(BuildContext context, ActiveSession s) async {
   }
 }
 
+// ----------------------------------------------------------- Server status
+
+/// Free: one tap shows uptime, load, RAM and disk of the connected server.
+Future<void> serverStatus(BuildContext context, ActiveSession s) async {
+  final client = s.sshClient;
+  if (client == null) {
+    _snack(context, 'Only for connected SSH sessions');
+    return;
+  }
+  _snack(context, 'Reading server status...');
+  String text;
+  try {
+    const cmd = r'''echo "Host: $(hostname)"; uptime -p 2>/dev/null; echo "Load: $(cut -d' ' -f1-3 /proc/loadavg)"; free -h | awk '/Mem/{print "RAM: "$3" / "$2}'; df -h / | awk 'NR==2{print "Disk /: "$3" / "$2" ("$5")"}'; true''';
+    final bytes = await client.run(cmd).timeout(const Duration(seconds: 20));
+    text = utf8.decode(bytes, allowMalformed: true).trim();
+    if (text.isEmpty) text = '(no output)';
+  } catch (e) {
+    text = 'Error: $e';
+  }
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(s.title),
+      content: SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+    ),
+  );
+}
+
 // ----------------------------------------------------------- Multi-exec
 
 /// Pro: run one command on several servers and see every result.
