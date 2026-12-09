@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../app_state.dart';
+import '../extras.dart';
+import '../pro.dart';
 import '../models.dart';
 import '../store.dart';
 import 'manage_screen.dart';
@@ -76,7 +78,7 @@ class HomeScreen extends StatelessWidget {
             onSelected: (v) => showAboutDialog(
               context: context,
               applicationName: appName,
-              applicationVersion: '0.5.1',
+              applicationVersion: '0.6.0',
               applicationLegalese: 'SSH, SFTP, Telnet and local terminal for Android',
             ),
             itemBuilder: (_) => const [PopupMenuItem(value: 'about', child: Text('About'))],
@@ -148,6 +150,16 @@ class HomeScreen extends StatelessWidget {
                 subtitle: 'Local and remote tunnels',
                 icon: Icons.swap_horiz,
                 onTap: () => _push(context, const ManageScreen(initialTab: 3)),
+              ),
+              const SizedBox(height: 24),
+              _MenuItem(
+                title: 'Run on many servers',
+                subtitle: 'One command, several hosts (Pro)',
+                icon: Icons.dynamic_feed,
+                onTap: () async {
+                  if (!await requirePro(context, 'Run on many servers')) return;
+                  if (context.mounted) _push(context, const MultiExecScreen());
+                },
               ),
               const SizedBox(height: 24),
               _MenuItem(
