@@ -284,6 +284,27 @@ class _FilesScreenState extends State<FilesScreen> {
     }
   }
 
+  String _sh(String s) => "'${s.replaceAll("'", r"'\''")}'";
+
+  Future<void> _copyOrMove(SftpName item, bool move) async {
+    final src = _join(_path, item.filename);
+    final dest = await prompter.ask(move ? 'Move to (full path)' : 'Copy to (full path)',
+        initial: src);
+    if (dest == null || dest.isEmpty || dest == src) return;
+    try {
+      final cmd = move ? 'mv -- ${_sh(src)} ${_sh(dest)}' : 'cp -r -- ${_sh(src)} ${_sh(dest)}';
+      final out = utf8.decode(await widget.client.run(cmd), allowMalformed: true).trim();
+      _msg(out.isEmpty ? (move ? 'Moved' : 'Copied') : out);
+      await _load(_path);
+    } catch (e) {
+      _msg('Failed: $e');
+    }
+  }
+
+  Future<void> _copyTo(SftpName item) => _copyOrMove(item, false);
+
+  Future<void> _moveTo(SftpName item) => _copyOrMove(item, true);
+
   Future<void> _chmod(SftpName item) async {
     if (!await requirePro(context, 'File permissions')) return;
     final sftp = _sftp;
@@ -497,6 +518,10 @@ class _FilesScreenState extends State<FilesScreen> {
                   _chmod(it);
                 case 'rename':
                   _rename(it);
+                case 'copy':
+                  _copyTo(it);
+                case 'move':
+                  _moveTo(it);
                 case 'delete':
                   _delete(it);
               }
@@ -506,6 +531,8 @@ class _FilesScreenState extends State<FilesScreen> {
               if (!dir) const PopupMenuItem(value: 'edit', child: Text('Edit (Pro)')),
               const PopupMenuItem(value: 'chmod', child: Text('Permissions (Pro)')),
               const PopupMenuItem(value: 'rename', child: Text('Rename')),
+              const PopupMenuItem(value: 'copy', child: Text('Copy to...')),
+              const PopupMenuItem(value: 'move', child: Text('Move to...')),
               const PopupMenuItem(value: 'delete', child: Text('Delete')),
             ],
           ),
