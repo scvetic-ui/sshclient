@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import '../extras2.dart';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
@@ -245,6 +246,40 @@ class _FilesScreenState extends State<FilesScreen> {
       if (saved != null) _msg('Saved ${item.filename}');
     } catch (e) {
       _msg('Download failed: $e');
+    } finally {
+      if (mounted) setState(() => _busyLabel = null);
+    }
+  }
+
+  Future<void> _preview(SftpName item) async {
+    final sftp = _sftp;
+    if (sftp == null) return;
+    final size = item.attr.size ?? 0;
+    final isImg = RegExp(r'\.(png|jpe?g|gif|webp|bmp)$').hasMatch(item.filename.toLowerCase());
+    if (size > (isImg ? 15 : 2) * 1024 * 1024) {
+      _msg('File is too large to preview - download it instead');
+      return;
+    }
+    setState(() {
+      _busyLabel = 'Opening ${item.filename}';
+      _progress = null;
+    });
+    try {
+      final remote = await sftp.open(_join(_path, item.filename));
+      final b = BytesBuilder(copy: false);
+      await for (final c in remote.read()) {
+        b.add(c);
+      }
+      await remote.close();
+      if (!mounted) return;
+      setState(() => _busyLabel = null);
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) =>
+                  PreviewPage(name: item.filename, bytes: b.takeBytes(), isImage: isImg)));
+    } catch (e) {
+      _msg('Preview failed: $e');
     } finally {
       if (mounted) setState(() => _busyLabel = null);
     }
@@ -512,6 +547,8 @@ class _FilesScreenState extends State<FilesScreen> {
               switch (v) {
                 case 'download':
                   _download(it);
+                case 'preview':
+                  _preview(it);
                 case 'edit':
                   _edit(it);
                 case 'chmod':
@@ -527,6 +564,7 @@ class _FilesScreenState extends State<FilesScreen> {
               }
             },
             itemBuilder: (_) => [
+              if (!dir) const PopupMenuItem(value: 'preview', child: Text('Open / preview')),
               if (!dir) const PopupMenuItem(value: 'download', child: Text('Download')),
               if (!dir) const PopupMenuItem(value: 'edit', child: Text('Edit (Pro)')),
               const PopupMenuItem(value: 'chmod', child: Text('Permissions (Pro)')),
