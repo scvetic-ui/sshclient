@@ -30,6 +30,8 @@ class Store extends ChangeNotifier {
   bool askedBatteryOpt = false;
   bool lockEnabled = false;
   bool proCached = false;
+  bool notifyDone = true;
+  bool keyLock = false;
   String customKeys = '';
 
   Future<void> load() async {
@@ -51,6 +53,8 @@ class Store extends ChangeNotifier {
       lockEnabled = st['lockEnabled'] as bool? ?? false;
       customKeys = st['customKeys'] as String? ?? '';
       proCached = st['proCached'] as bool? ?? false;
+      notifyDone = st['notifyDone'] as bool? ?? true;
+      keyLock = st['keyLock'] as bool? ?? false;
       knownHosts.addAll(((j['knownHosts'] as Map?) ?? const {}).cast<String, String>());
     } catch (e) {
       debugPrint('Could not load data: $e');
@@ -71,6 +75,8 @@ class Store extends ChangeNotifier {
         'lockEnabled': lockEnabled,
         'customKeys': customKeys,
         'proCached': proCached,
+        'notifyDone': notifyDone,
+        'keyLock': keyLock,
       },
     };
     _file ??= File('${(await getApplicationSupportDirectory()).path}/data.json');
