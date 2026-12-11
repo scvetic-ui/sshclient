@@ -9,6 +9,7 @@ import 'package:flutter_pty/flutter_pty.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:xterm/xterm.dart';
 
+import 'lock.dart';
 import 'models.dart';
 import 'prompter.dart';
 import 'store.dart';
@@ -65,6 +66,9 @@ Future<SSHClient> connectSsh(Connection c, Store store, Prompter ui,
 
   List<SSHKeyPair>? identities;
   if (c.auth == AuthType.key && c.identityId != null) {
+    if (store.keyLock && !await authenticateUser('Unlock your SSH key')) {
+      throw Exception('Key is locked - authentication was cancelled');
+    }
     final pem = await store.privateKey(c.identityId!);
     if (pem == null) throw Exception('Private key not found');
     var pass = await store.passphrase(c.identityId!);
