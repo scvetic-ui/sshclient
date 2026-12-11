@@ -85,6 +85,18 @@ jobs:
           open(p, 'w').write(s)
           PY
 
+      # flutter_local_notifications needs core library desugaring.
+      - name: Enable core library desugaring
+        run: |
+          python3 - <<'PY'
+          p = 'android/app/build.gradle.kts'
+          s = open(p).read()
+          assert 'compileOptions {' in s, 'gradle template changed'
+          s = s.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
+          s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+          open(p, 'w').write(s)
+          PY
+
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build apk --release --build-number=${{ github.run_number }}
