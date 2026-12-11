@@ -7,6 +7,7 @@ import 'package:xterm/xterm.dart';
 
 import '../app_state.dart';
 import '../extras.dart';
+import '../extras2.dart';
 import '../models.dart';
 import '../pro.dart';
 import '../sessions.dart';
@@ -188,17 +189,14 @@ class _TerminalScreenState extends State<TerminalScreen> {
       context: context,
       builder: (c) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
-          for (final s in store.snippets)
-            ListTile(
-              leading: const Icon(Icons.play_arrow),
-              title: Text(s.name.isEmpty ? s.command : s.name),
-              subtitle: Text(s.command, maxLines: 1, overflow: TextOverflow.ellipsis),
-              onTap: () => Navigator.pop(c, s.command),
-            ),
+          ...snippetTiles(c),
         ]),
       ),
     );
-    if (cmd != null) session.runCommand(cmd);
+    if (cmd != null) {
+      final filled = await fillSnippet(cmd);
+      if (filled != null) session.runCommand(filled);
+    }
   }
 
   void _reconnect() {
