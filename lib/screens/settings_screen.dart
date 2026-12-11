@@ -4,6 +4,7 @@ import 'package:xterm/xterm.dart';
 
 import '../app_state.dart';
 import '../extras.dart';
+import '../extras2.dart';
 import '../lock.dart';
 import '../pro.dart';
 import '../terminal_themes.dart';
@@ -116,7 +117,8 @@ class SettingsScreen extends StatelessWidget {
                 title: Text(e.key),
                 leading: _Preview(e.value),
                 trailing: store.themeName == e.key ? const Icon(Icons.check, color: kBrand) : null,
-                onTap: () {
+                onTap: () async {
+                  if (proThemes.contains(e.key) && !await requirePro(context, 'More colour schemes')) return;
                   store.themeName = e.key;
                   store.saveSettings();
                 },
@@ -141,6 +143,23 @@ class SettingsScreen extends StatelessWidget {
               value: store.lockEnabled,
               onChanged: (on) => _toggleLock(context, on),
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.vpn_key),
+              title: const Text('Fingerprint for SSH keys (Pro)'),
+              subtitle: const Text('Ask before a private key is used to connect'),
+              value: store.keyLock,
+              onChanged: (on) => toggleKeyLock(context, on),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.notifications_active),
+              title: const Text('Notify when a long command ends'),
+              subtitle: const Text('When the app is in the background and a command ran 10+ seconds'),
+              value: store.notifyDone,
+              onChanged: (on) {
+                store.notifyDone = on;
+                store.saveSettings();
+              },
+            ),
             const Divider(),
             const ListTile(title: Text('Backup', style: TextStyle(fontWeight: FontWeight.bold))),
             ListTile(
@@ -163,9 +182,20 @@ class SettingsScreen extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.dns),
-              title: const Text('Import from ~/.ssh/config'),
-              subtitle: const Text('Copy the text of the file first, then tap here'),
-              onTap: () => importSshConfig(context),
+              title: const Text('Import from another app'),
+              subtitle: const Text('Termius, ConnectBot, PuTTY (.reg), CSV, JSON, ~/.ssh/config - from a file or the clipboard'),
+              onTap: () => importAny(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.lock),
+              title: const Text('Encrypted backup (with passwords and keys)'),
+              subtitle: const Text('Protected with a passphrase you choose'),
+              onTap: () => exportEncrypted(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.lock_open),
+              title: const Text('Restore encrypted backup'),
+              onTap: () => importEncrypted(context),
             ),
             const Divider(),
             const ListTile(
@@ -183,6 +213,17 @@ class SettingsScreen extends StatelessWidget {
               title: const Text('Download from my server'),
               subtitle: const Text('Merges the synced file into this phone'),
               onTap: () => syncServer(context, push: false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.enhanced_encryption),
+              title: const Text('Upload encrypted, with passwords and keys'),
+              subtitle: const Text('Needs a passphrase; the server only sees encrypted data'),
+              onTap: () => syncEncrypted(context, push: true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.no_encryption),
+              title: const Text('Download encrypted sync file'),
+              onTap: () => syncEncrypted(context, push: false),
             ),
           ],
         ),
