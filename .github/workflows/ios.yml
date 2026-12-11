@@ -1,0 +1,39 @@
+name: Build iOS
+
+on:
+  push:
+    branches: [ios]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      # Generates the missing iOS project files (keeps our lib/)
+      - run: flutter create --platforms=ios --org rs.stupovi --project-name lemonssh .
+      - run: rm -rf test
+
+      - name: Name, permissions and icons
+        run: |
+          pl=ios/Runner/Info.plist
+          add() { /usr/libexec/PlistBuddy -c "Add :$1 string $2" $pl 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :$1 $2" $pl; }
+          add CFBundleDisplayName LemonSSH
+          add NSFaceIDUsageDescription "LemonSSH uses Face ID to unlock the app and your SSH keys."
+          add NSLocalNetworkUsageDescription "LemonSSH connects to servers on your local network."
+          for f in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
+            px=$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')
+            sips -z $px $px branding/ios-icon-1024.png --out "$f" >/dev/null
+          done
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}

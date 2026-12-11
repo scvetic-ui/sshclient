@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'models.dart';
 
 const proProductId = 'lemonssh_pro';
 const freeTabLimit = 3;
+final storeName = Platform.isIOS ? 'App Store' : 'Google Play';
 
 /// LemonSSH Pro: a one-time in-app purchase (no subscription).
 class ProState extends ChangeNotifier {
@@ -75,7 +77,7 @@ class ProState extends ChangeNotifier {
     if (d == null) {
       message = storeAvailable
           ? 'Pro is not available yet. Try again later.'
-          : 'Google Play is not available on this device.';
+          : 'The $storeName is not available on this device.';
       notifyListeners();
       return;
     }
@@ -97,7 +99,7 @@ class ProState extends ChangeNotifier {
       await _iap.restorePurchases();
       Future.delayed(const Duration(seconds: 3), () {
         if (!isPro && message == null) {
-          message = 'No earlier purchase found for this Google account.';
+          message = 'No earlier purchase found for this $storeName account.';
           notifyListeners();
         }
       });

@@ -451,7 +451,7 @@ Future<void> toggleKeyLock(BuildContext context, bool on) async {
     if (!context.mounted) return;
     if (!await deviceAuthSupported()) {
       if (context.mounted) {
-        _snack(context, 'Set up a screen lock or fingerprint in Android settings first');
+        _snack(context, 'Set up a screen lock or fingerprint in your phone settings first');
       }
       return;
     }
@@ -513,7 +513,8 @@ class DoneNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     try {
       await _plugin.initialize(const fln.InitializationSettings(
-          android: fln.AndroidInitializationSettings('@mipmap/ic_launcher')));
+          android: fln.AndroidInitializationSettings('@mipmap/ic_launcher'),
+          iOS: fln.DarwinInitializationSettings()));
       _ready = true;
     } catch (_) {}
     Timer.periodic(const Duration(seconds: 2), (_) => _tick());
@@ -549,6 +550,7 @@ class DoneNotifier with WidgetsBindingObserver {
         title,
         body,
         const fln.NotificationDetails(
+          iOS: fln.DarwinNotificationDetails(),
           android: fln.AndroidNotificationDetails(
             'lemonssh_done',
             'Command finished',

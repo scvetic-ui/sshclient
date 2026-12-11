@@ -407,6 +407,9 @@ class LocalBackend implements Backend {
 
   @override
   Future<void> start(Terminal t) async {
+    if (Platform.isIOS) {
+      throw Exception('A local shell is not available on iOS.');
+    }
     final home = (await getApplicationDocumentsDirectory()).path;
     final shell = File('/system/bin/sh').existsSync() ? '/system/bin/sh' : '/bin/sh';
     _pty = Pty.start(

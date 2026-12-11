@@ -56,7 +56,7 @@ Future<void> _toggleLock(BuildContext context, bool on) async {
   if (!context.mounted) return;
   if (on && !await deviceAuthSupported()) {
     if (context.mounted) {
-      snack(context, 'Set up a screen lock or fingerprint in Android settings first');
+      snack(context, 'Set up a screen lock or fingerprint in your phone settings first');
     }
     return;
   }

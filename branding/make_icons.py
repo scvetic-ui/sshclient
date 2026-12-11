@@ -58,4 +58,8 @@ open(f"{res}/values/ic_launcher_background.xml", "w").write(
     '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
     '    <color name="ic_launcher_background">#00838F</color>\n</resources>\n')
 save(legacy, 512, os.path.join(here, "play-store-icon-512.png"))
+# iOS wants one opaque square icon; the system rounds the corners itself.
+ios = Image.new("RGB", (S, S), (0, 131, 143))
+ios.paste(fore_ios := lemon(0.72, False), (0, 0), fore_ios)
+ios.resize((1024, 1024), Image.LANCZOS).save(os.path.join(here, "ios-icon-1024.png"))
 print("done")

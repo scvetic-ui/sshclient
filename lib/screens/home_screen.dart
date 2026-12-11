@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
@@ -79,7 +80,9 @@ class HomeScreen extends StatelessWidget {
               context: context,
               applicationName: appName,
               applicationVersion: '0.7.0',
-              applicationLegalese: 'SSH, SFTP, Telnet and local terminal for Android',
+              applicationLegalese: Platform.isIOS
+                  ? 'SSH, SFTP and Telnet for iPhone and iPad'
+                  : 'SSH, SFTP, Telnet and local terminal for Android',
             ),
             itemBuilder: (_) => const [PopupMenuItem(value: 'about', child: Text('About'))],
           ),

@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'app_state.dart';
@@ -26,6 +27,8 @@ class Background {
   Future<void> _chain = Future.value();
 
   void init() {
+    // iOS does not allow an app to keep sockets open in the background.
+    if (Platform.isIOS) return;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'sessions',
@@ -46,6 +49,7 @@ class Background {
   /// Call whenever the number of live sessions changes. Calls are queued so
   /// start/update/stop never overlap.
   void sync(int active, String text) {
+    if (Platform.isIOS) return;
     _chain = _chain.then((_) => _apply(active, text)).catchError((_) {});
   }
 

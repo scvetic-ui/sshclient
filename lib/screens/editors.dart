@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -79,11 +80,12 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           SegmentedButton<ConnType>(
-            segments: const [
-              ButtonSegment(value: ConnType.ssh, label: Text('SSH')),
-              ButtonSegment(value: ConnType.mosh, label: Text('Mosh')),
-              ButtonSegment(value: ConnType.telnet, label: Text('Telnet')),
-              ButtonSegment(value: ConnType.local, label: Text('Local')),
+            segments: [
+              const ButtonSegment(value: ConnType.ssh, label: Text('SSH')),
+              const ButtonSegment(value: ConnType.mosh, label: Text('Mosh')),
+              const ButtonSegment(value: ConnType.telnet, label: Text('Telnet')),
+              if (!Platform.isIOS)
+                const ButtonSegment(value: ConnType.local, label: Text('Local')),
             ],
             selected: {c.type},
             onSelectionChanged: (v) async {
