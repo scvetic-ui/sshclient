@@ -217,7 +217,12 @@ class _ConnectionEditScreenState extends State<ConnectionEditScreen> {
               for (final n in terminalThemes.keys)
                 DropdownMenuItem<String?>(value: n, child: Text(n)),
             ],
-            onChanged: (v) => setState(() => c.themeName = v),
+            onChanged: (v) async {
+              if (v != null && proThemes.contains(v) && !await requirePro(context, 'More colour schemes')) {
+                return;
+              }
+              if (mounted) setState(() => c.themeName = v);
+            },
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
