@@ -120,6 +120,8 @@ const proFeatures = <(IconData, String)>[
   (Icons.dynamic_feed, 'Run a command on many servers'),
   (Icons.splitscreen, 'tmux / screen auto-attach'),
   (Icons.cloud_sync, 'Sync connections via your own server'),
+  (Icons.vpn_key, 'Fingerprint required to use SSH keys'),
+  (Icons.palette, 'More colour schemes'),
 ];
 
 /// Returns true if Pro is active; otherwise shows the paywall and returns false.
