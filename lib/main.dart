@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'app_state.dart';
+import 'extras2.dart';
 import 'lock.dart';
 import 'pro.dart';
 import 'prompter.dart';
@@ -13,6 +14,7 @@ Future<void> main() async {
   background.init();
   await store.load();
   pro.init();
+  doneNotifier.init();
   runApp(const KonzolaApp());
 }
 
