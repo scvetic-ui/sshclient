@@ -15,6 +15,8 @@ class ActiveSession extends ChangeNotifier {
   final Connection conn;
   Backend backend;
   bool userClosed = false;
+  DateTime? cmdStart; // when the last Enter was pressed
+  DateTime lastOut = DateTime.now(); // last time the terminal changed
   final Terminal terminal = Terminal(maxLines: 10000);
   final TerminalController controller = TerminalController();
 
@@ -27,6 +29,7 @@ class ActiveSession extends ChangeNotifier {
 
   ActiveSession(this.conn, this.backend) {
     terminal.onOutput = handleInput;
+    terminal.addListener(() => lastOut = DateTime.now());
     terminal.onResize = (w, h, pw, ph) => backend.resize(w, h);
   }
 
@@ -58,6 +61,7 @@ class ActiveSession extends ChangeNotifier {
 
   /// All keyboard input goes through here so the on-screen CTRL/ALT work.
   void handleInput(String data) {
+    if (data.contains('\r')) cmdStart = DateTime.now();
     // FN + 1..0 - = gives F1..F12 (like JuiceSSH)
     if (fn && data.length == 1) {
       fn = false;
