@@ -1,7 +1,7 @@
 name: lemonssh
 description: SSH, Telnet and local terminal client for Android.
 publish_to: 'none'
-version: 0.6.1+1
+version: 0.7.0+1
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -21,6 +21,8 @@ dependencies:
   pinenacl: any
   uuid: ^4.4.0
   flutter_foreground_task: ^11.0.0
+  cryptography: ^2.7.0
+  flutter_local_notifications: ^19.4.0
 
 dev_dependencies:
   flutter_lints: ^4.0.0
