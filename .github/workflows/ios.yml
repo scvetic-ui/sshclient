@@ -38,6 +38,9 @@ jobs:
             sips -z $px $px branding/ios-icon-1024.png --out "$f" >/dev/null
           done
 
+      - name: iPhone only
+        run: sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' ios/Runner.xcodeproj/project.pbxproj
+
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
