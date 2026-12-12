@@ -55,8 +55,8 @@ jobs:
           printf '%s' "$ASC_KEY_P8" > "$key"
           auth="-allowProvisioningUpdates -authenticationKeyPath $key -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
           xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
-            -archivePath build/Runner.xcarchive $auth \
-            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=$TEAM_ID \
+            -archivePath build/Runner.xcarchive \
+            CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM=$TEAM_ID \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} archive
           cat > build/export.plist <<PL
           <?xml version="1.0" encoding="UTF-8"?>
