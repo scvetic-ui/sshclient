@@ -68,6 +68,11 @@ jobs:
             <key>destination</key><string>upload</string>
           </dict></plist>
           PL
-          xcodebuild -exportArchive -archivePath build/Runner.xcarchive \
-            -exportOptionsPlist build/export.plist $auth
+          if ! xcodebuild -exportArchive -archivePath build/Runner.xcarchive \
+            -exportOptionsPlist build/export.plist $auth > build/export.log 2>&1; then
+            echo "===== EXPORT FAILED ====="
+            grep -iE "error|fail|cloud|permission|certificate|profile" build/export.log | cut -c1-400 | head -25
+            exit 1
+          fi
+          tail -5 build/export.log
           rm -f "$key"
