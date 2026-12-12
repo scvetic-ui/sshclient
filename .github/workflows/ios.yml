@@ -31,6 +31,8 @@ jobs:
           add CFBundleDisplayName LemonSSH
           add NSFaceIDUsageDescription "LemonSSH uses Face ID to unlock the app and your SSH keys."
           add NSLocalNetworkUsageDescription "LemonSSH connects to servers on your local network."
+          add NSPhotoLibraryUsageDescription "LemonSSH lets you pick key files and attachments from your photo library."
+          add NSCameraUsageDescription "LemonSSH can use the camera to scan QR codes and capture files."
           for f in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
             px=$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')
             sips -z $px $px branding/ios-icon-1024.png --out "$f" >/dev/null
